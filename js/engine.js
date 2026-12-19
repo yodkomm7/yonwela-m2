@@ -2,8 +2,18 @@
 const $=(s,r=document)=>r.querySelector(s),$$=(s,r=document)=>[...r.querySelectorAll(s)],app=$('#app');
 const esc=s=>String(s).replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;');
 /* ---------- ที่เก็บผลการเรียน (อยู่ในเครื่องนี้เท่านั้น) ---------- */
-const KEY='yonwela-m2';let S={};try{S=JSON.parse(localStorage.getItem(KEY))||{}}catch(e){}
-S.l=S.l||{};const save=()=>{try{localStorage.setItem(KEY,JSON.stringify(S))}catch(e){}};
+const KEY='yonwela-m2',WHO=KEY+':who';let who=null,S;
+const key=u=>u?KEY+':'+u:KEY,read=u=>{let x;try{x=JSON.parse(localStorage.getItem(key(u)))}catch(e){}x=x||{};x.l=x.l||{};return x};
+const put=(u,x)=>{try{localStorage.setItem(key(u),JSON.stringify(x))}catch(e){}},save=()=>put(who,S);S=read(null);
+const uid=()=>window.crypto&&crypto.randomUUID?crypto.randomUUID():Date.now().toString(36)+Math.random().toString(36).slice(2);
+const MB=window.MEMBER||{nav:()=>'',note:()=>'',dirty(){},boot:f=>f()};
+/* สลับที่เก็บระหว่างผู้เยี่ยมชมกับสมาชิก */
+function use(u){const old=S;who=u;S=read(u);for(const k of['mute','rate'])if(S[k]==null&&old[k]!=null)S[k]=old[k];try{u?localStorage.setItem(WHO,u):localStorage.removeItem(WHO)}catch(e){}}
+/* เวลาเรียน: นับเฉพาะตอนกำลังดูหรือทำข้อสอบ */
+let cur=null,act=Date.now();['pointerdown','keydown'].forEach(e=>document.addEventListener(e,()=>{act=Date.now()},true));
+const today=()=>{const d=new Date();return`${d.getFullYear()}-${String(d.getMonth()+1).padStart(2,'0')}-${String(d.getDate()).padStart(2,'0')}`};
+setInterval(()=>{if(!cur||document.hidden)return;if(!(pl?pl.s.on:Date.now()-act<120000))return;const r=rec(cur),d=today();r.sec=(r.sec||0)+5;S.days=S.days||{};S.days[d]=(S.days[d]||0)+5;
+  if(who){const p=S.pend=S.pend||{sec:{},days:{}};p.sec[cur]=(p.sec[cur]||0)+5;p.days[d]=(p.days[d]||0)+5}save()},5000);
 const rec=id=>S.l[id]||(S.l[id]={seen:[],tries:[],pos:0});
 const complete=l=>l.scenes.every((_,i)=>rec(l.id).seen.includes(i));
 /* ---------- ปี ---------- */
@@ -44,7 +54,7 @@ const pos=y=>{const n=typeof y==='number'?y:2025;const p=[[-1850,0],[0,16],[1200
 function home(){
   stopAll();document.title='ย้อนเวลาเรียน ม.2';
   const nx=LESSONS.find(l=>!rec(l.id).tries.length)||LESSONS[0];
-  app.innerHTML=`<div class="wrap"><div class="top"><a class="logo" href="#/">ย้อนเวลาเรียน ม.2</a><a class="r" href="#/report">ผลการเรียน</a></div>
+  app.innerHTML=`<div class="wrap"><div class="top"><a class="logo" href="#/">ย้อนเวลาเรียน ม.2</a>${MB.nav()}</div>${MB.note()}
   <main class="hero"><div><h1>ทุกวิชามีเรื่องจริงซ่อนอยู่</h1><p>ดูแอนิเมชันจากเหตุการณ์ที่เกิดขึ้นจริงในประวัติศาสตร์ แล้วลองทำข้อสอบว่าจับประเด็นได้แค่ไหน เนื้อหาตามหลักสูตร ม.2 และแถมเรื่องของ ม.3 ให้รู้ก่อน</p><a class="btn" href="#/l/${nx.id}">${rec(nx.id).seen.length&&!complete(nx)?'ดูต่อ':'เริ่มดู'}: ${nx.title}</a></div>
   <a class="th static" href="#/l/${nx.id}" aria-label="${nx.title}">${svgOf(nx.scenes[nx.cover||0])}</a></main></div>
   <section class="list"><div class="wrap"><h2>8 วิชา 8 การเดินทาง</h2><p>จุดบนเส้นเวลาคือปีที่แต่ละเรื่องพาไป</p>
@@ -52,11 +62,11 @@ function home(){
     return `<a class="row" href="#/l/${l.id}" style="--lc:${l.color}"><div class="th static">${svgOf(l.scenes[l.cover||0])}</div><div><div class="sj">${l.subject}</div><h3>${l.title}</h3><small>${l.sub} (ราว ${mins(l)} นาที)</small>
     <div class="yrs">${[...new Set(ys)].map(y=>`<i style="left:${pos(y)}%"></i>`).join('')}<em style="left:${pos(a)}%;${pos(a)>60?'transform:translateX(-100%)':''}">${yr(a)}</em>${pos(z)-pos(a)>34?`<em style="left:${pos(z)}%;transform:translateX(-${pos(z)>88?100:50}%)">${yr(z)}</em>`:''}</div></div>
     <div class="st">${b!=null?`<b>${b}/${l.quiz.length}</b>ทำข้อสอบแล้ว`:complete(l)?'ดูจบแล้ว<br>รอทำข้อสอบ':r.seen.length?`ดูแล้ว<br>${r.seen.length}/${l.scenes.length} ฉาก`:'ยังไม่ได้ดู'}</div></a>`}).join('')}</div></section>
-  <footer><div class="wrap">ผลการเรียนเก็บไว้ในเบราว์เซอร์เครื่องนี้เท่านั้น ไม่ส่งออกไปที่ใด ภาพตัวละครเป็นภาพวาดประกอบ ไม่ใช่ภาพเหมือนบุคคลจริง</div></footer>`;allTags();scrollTo(0,0)}
+  <footer><div class="wrap">${who?'ผลการเรียนบันทึกไว้ในบัญชีของคุณ':'ถ้าไม่เข้าสู่ระบบ ผลการเรียนจะอยู่ในเบราว์เซอร์เครื่องนี้เท่านั้น'} ภาพตัวละครเป็นภาพวาดประกอบ ไม่ใช่ภาพเหมือนบุคคลจริง</div></footer>`;allTags();scrollTo(0,0)}
 /* ---------- เครื่องเล่น ---------- */
-let pl=null;function stopAll(){if(pl){pl.kill();pl=null}if(syn)syn.cancel()}
+let pl=null;function stopAll(){cur=null;if(pl){pl.kill();pl=null}if(syn)syn.cancel()}
 function play(l,start){
-  stopAll();document.title=l.title;const r=rec(l.id);let i=start!=null?start:(r.pos&&r.pos<l.scenes.length&&!complete(l)?r.pos:0),j=-1,on=false,stop=()=>{},tm=0,done=false;
+  stopAll();cur=l.id;document.title=l.title;const r=rec(l.id);let i=start!=null?start:(r.pos&&r.pos<l.scenes.length&&!complete(l)?r.pos:0),j=-1,on=false,stop=()=>{},tm=0,done=false;
   app.innerHTML=`<div class="play"><div class="bar"><a href="#/">กลับ</a><div class="tt">${l.subject}: ${l.title}</div><a href="#/i/${l.id}">แหล่งอ้างอิง</a></div><div class="nv"></div>
   <div class="stw"><div class="stage"></div><div class="cap" aria-live="off"></div></div>
   <div class="segs">${l.scenes.map((s,k)=>`<button data-k="${k}" aria-label="ไปฉากที่ ${k+1} ${esc(s.place||'')}" title="${esc(s.place||'')}"></button>`).join('')}</div>
@@ -75,7 +85,7 @@ function play(l,start){
   function run(){clear();if(!on)return;if(j<0){st.classList.add('travel');tm=setTimeout(()=>{st.classList.remove('travel');j=0;run()},1700);return}
     st.classList.remove('travel');show();capSet();stop=speak(sc().say[j],S.rate||1,()=>{tm=setTimeout(next,320)})}
   function next(){if(j+1<sc().say.length){j++;run();if(!on){show();capSet()}}else endScene()}
-  function endScene(){clear();if(!r.seen.includes(i)){r.seen.push(i);save()}segs();if(sc().check&&!st.querySelector('.ov'))return ask(sc().check);adv()}
+  function endScene(){clear();if(!r.seen.includes(i)){r.seen.push(i);save();MB.dirty()}segs();if(sc().check&&!st.querySelector('.ov'))return ask(sc().check);adv()}
   function adv(){if(i+1<l.scenes.length){i++;load(on);run()}else finish()}
   function ask(c){const was=on;on=false;paint();const ord=shuf(c.o.map((_,k)=>k)),o=document.createElement('div');o.className='ov';o.innerHTML=`<h2>${esc(c.q)}</h2><div class="ops">${ord.map(k=>`<button data-k="${k}">${esc(c.o[k])}</button>`).join('')}</div><p class="wy" aria-live="polite">ลองคิดก่อน ข้อนี้ไม่นับคะแนน</p>`;st.append(o);cap.textContent='';
     $$('.ops button',o).forEach(b=>b.onclick=()=>{$$('.ops button',o).forEach(x=>{x.disabled=true;if(+x.dataset.k===c.a)x.classList.add('ok')});if(+b.dataset.k!==c.a)b.classList.add('no');
@@ -105,14 +115,14 @@ const shuf=a=>{a=a.slice();for(let i=a.length-1;i>0;i--){const j=Math.random()*(
 function quiz(l){
   stopAll();document.title='ข้อสอบ '+l.title;scrollTo(0,0);
   if(!complete(l)){app.innerHTML=`<div class="quiz" style="--lc:${l.color}"><div class="in"><div class="top"><a class="logo" href="#/">ย้อนเวลาเรียน ม.2</a></div><h2>ดูเรื่องให้จบก่อน แล้วข้อสอบจะเปิด</h2><a class="btn" href="#/l/${l.id}">ไปดูเรื่องนี้</a></div></div>`;return}
-  const qs=shuf(l.quiz).map(q=>({...q,ord:shuf(q.o.map((_,k)=>k)),sel:null}));let n=0;
+  cur=l.id;const qs=shuf(l.quiz).map(q=>({...q,ord:shuf(q.o.map((_,k)=>k)),sel:null}));let n=0;
   const draw=()=>{const q=qs[n];app.innerHTML=`<div class="quiz" style="--lc:${l.color}"><div class="in"><div class="top"><a class="logo" href="#/">ย้อนเวลาเรียน ม.2</a><span>ข้อ ${n+1} จาก ${qs.length}</span></div><div class="pg"><i style="width:${(n+1)/qs.length*100}%"></i></div>
     <div class="lv">${q.lv==='ม.3'?'ความรู้ ม.3':'เนื้อหา ม.2'}</div><h2>${esc(q.q)}</h2><div class="qo" role="group">${q.ord.map(k=>`<button data-k="${k}" aria-pressed="${q.sel===k}" class="${q.sel===k?'sel':''}">${esc(q.o[k])}</button>`).join('')}</div>
     <div class="act">${n?'<button class="btn sec pv">ข้อก่อนหน้า</button>':''}<button class="btn go" ${q.sel==null?'disabled':''}>${n+1<qs.length?'ข้อต่อไป':'ส่งคำตอบ'}</button></div></div></div>`;
     $$('.qo button').forEach(b=>b.onclick=()=>{q.sel=+b.dataset.k;$$('.qo button').forEach(x=>{const s=x===b;x.classList.toggle('sel',s);x.setAttribute('aria-pressed',s)});$('.go').disabled=false});
     $('.go').onclick=()=>{if(n+1<qs.length){n++;draw()}else res()};if($('.pv'))$('.pv').onclick=()=>{n--;draw()}};
   const res=()=>{const ok=qs.filter(q=>q.sel===q.a),s=ok.length,by=v=>{const a=qs.filter(q=>q.lv===v);return`${a.filter(q=>q.sel===q.a).length}/${a.length}`};
-    rec(l.id).tries.push({s,n:qs.length,d:new Date().toISOString(),w:qs.filter(q=>q.sel!==q.a).map(q=>q.q)});save();scrollTo(0,0);const p=s/qs.length;
+    cur=null;rec(l.id).tries.push({id:uid(),s,n:qs.length,d:new Date().toISOString(),w:qs.filter(q=>q.sel!==q.a).map(q=>q.q)});save();MB.dirty();scrollTo(0,0);const p=s/qs.length;
     app.innerHTML=`<div class="quiz" style="--lc:${l.color}"><div class="in"><div class="top"><a class="logo" href="#/">ย้อนเวลาเรียน ม.2</a></div><h2>ผลข้อสอบ ${l.title}</h2><div class="score"><b>${s}/${qs.length}</b><span>เนื้อหา ม.2 ได้ ${by('ม.2')}<br>ความรู้ ม.3 ได้ ${by('ม.3')}</span></div>
     <p>${p===1?'ถูกครบทุกข้อ':p>=.75?'เข้าใจเรื่องนี้ดีแล้ว ลองอ่านคำอธิบายข้อที่พลาด':p>=.5?'ผ่านครึ่งแล้ว ย้อนดูฉากที่พลาด แล้วลองใหม่อีกรอบ':'ยังจับประเด็นหลักไม่ครบ แนะนำให้ดูฉากที่พลาดอีกครั้งก่อนทำใหม่'}</p>
     <div class="act"><button class="btn ag">ทำใหม่อีกครั้ง</button><a class="btn sec" href="#/">เลือกวิชาอื่น</a></div>
@@ -120,9 +130,17 @@ function quiz(l){
     $('.ag').onclick=()=>quiz(l);$$('[data-s]').forEach(b=>b.onclick=()=>{location.hash=`#/l/${l.id}/${b.dataset.s}`})};
   draw()}
 /* ---------- ผลการเรียน / อ้างอิง ---------- */
-function report(){stopAll();document.title='ผลการเรียน';const f=d=>new Date(d).toLocaleString('th-TH',{dateStyle:'medium',timeStyle:'short'});
-  app.innerHTML=`<div class="quiz"><div class="in" style="max-width:960px"><div class="top"><a class="logo" href="#/">ย้อนเวลาเรียน ม.2</a></div><h2>ผลการเรียน</h2><p>บันทึกเฉพาะที่ทำในเบราว์เซอร์เครื่องนี้</p><div class="tw"><table><thead><tr><th>วิชา</th><th>ดูแล้ว</th><th>ครั้งแรก</th><th>ดีที่สุด</th><th>ทำล่าสุด</th></tr></thead><tbody>${LESSONS.map(l=>{const r=rec(l.id),t=r.tries,x=t[t.length-1];return`<tr><td><b>${l.subject}</b><br>${l.title}${x&&x.w.length?`<details><summary>ข้อที่พลาดครั้งล่าสุด (${x.w.length})</summary>${x.w.map(w=>`<div>${esc(w)}</div>`).join('')}</details>`:''}</td><td>${r.seen.length}/${l.scenes.length}</td><td>${t[0]?t[0].s+'/'+t[0].n:'ยังไม่ทำ'}</td><td>${t.length?Math.max(...t.map(a=>a.s))+'/'+t[0].n:'ยังไม่ทำ'}</td><td>${x?f(x.d)+`<br>ทำทั้งหมด ${t.length} ครั้ง`:'ยังไม่ทำ'}</td></tr>`}).join('')}</tbody></table></div><div class="act"><button class="btn" onclick="print()">พิมพ์</button></div></div></div>`}
+const dur=x=>{const m=Math.round((x||0)/60);return m<1?(x?'ไม่ถึง 1 นาที':'0 นาที'):m<60?m+' นาที':`${m/60|0} ชม. ${m%60} นาที`};
+function reportBody(D){const f=d=>new Date(d).toLocaleString('th-TH',{dateStyle:'medium',timeStyle:'short'}),R=id=>({seen:[],tries:[],sec:0,...(D.l[id]||{})}),days=D.days||{};
+  const wk=Array.from({length:7},(_,i)=>{const d=new Date();d.setDate(d.getDate()-6+i);const k=`${d.getFullYear()}-${String(d.getMonth()+1).padStart(2,'0')}-${String(d.getDate()).padStart(2,'0')}`;return{n:d.toLocaleDateString('th-TH',{weekday:'short'}),v:days[k]||0}}),mx=Math.max(600,...wk.map(x=>x.v));
+  const all=Object.values(days).reduce((a,b)=>a+b,0);
+  return`<p>7 วันล่าสุดเรียน <b>${dur(wk.reduce((a,x)=>a+x.v,0))}</b> รวมทั้งหมด <b>${dur(all)}</b></p><div class="wk">${wk.map(x=>`<div><span>${x.v?Math.max(1,Math.round(x.v/60)):''}</span><i style="height:${x.v?Math.max(4,x.v/mx*84):2}px"></i>${x.n}</div>`).join('')}</div><p class="wl">นาทีที่เรียนในแต่ละวัน</p>
+  <div class="tw"><table><thead><tr><th>วิชา</th><th>ดูแล้ว</th><th>เวลาเรียน</th><th>ครั้งแรก</th><th>ดีที่สุด</th><th>ทำล่าสุด</th></tr></thead><tbody>${LESSONS.map(l=>{const r=R(l.id),t=r.tries,x=t[t.length-1];return`<tr><td><b>${l.subject}</b><br>${l.title}${x&&x.w.length?`<details><summary>ข้อที่พลาดครั้งล่าสุด (${x.w.length})</summary>${x.w.map(w=>`<div>${esc(w)}</div>`).join('')}</details>`:''}${t.length>1?`<details><summary>คะแนนทุกครั้ง (${t.length})</summary>${t.map(z=>`<div>${f(z.d)} ได้ ${z.s}/${z.n}</div>`).join('')}</details>`:''}</td><td>${r.seen.length}/${l.scenes.length}</td><td>${dur(r.sec)}</td><td>${t[0]?t[0].s+'/'+t[0].n:'ยังไม่ทำ'}</td><td>${t.length?Math.max(...t.map(a=>a.s))+'/'+t[0].n:'ยังไม่ทำ'}</td><td>${x?f(x.d):'ยังไม่ทำ'}</td></tr>`}).join('')}</tbody></table></div>`}
+function report(){stopAll();document.title='ผลการเรียน';
+  app.innerHTML=`<div class="quiz"><div class="in" style="max-width:960px"><div class="top"><a class="logo" href="#/">ย้อนเวลาเรียน ม.2</a>${MB.nav()}</div>${MB.note()}<h2>ผลการเรียน</h2><p>${who?'บันทึกไว้ในบัญชีของคุณ เปิดดูจากเครื่องไหนก็ได้':'ผลชุดนี้อยู่ในเครื่องนี้เท่านั้น เข้าสู่ระบบเพื่อเก็บไว้ถาวรและดูได้จากทุกเครื่อง'}</p>${reportBody(S)}<div class="act"><button class="btn" onclick="print()">พิมพ์</button></div></div></div>`}
 function info(l){stopAll();document.title='แหล่งอ้างอิง';app.innerHTML=`<div class="quiz" style="--lc:${l.color}"><div class="in info"><div class="top"><a class="logo" href="#/">ย้อนเวลาเรียน ม.2</a></div><h1 style="font-size:30px">${l.title}</h1><h2>ตรงกับเนื้อหา ม.2</h2><ul>${l.m2.map(x=>`<li>${x}</li>`).join('')}</ul><h2>ความรู้ ม.3 ที่แทรกไว้</h2><ul>${l.m3.map(x=>`<li>${x}</li>`).join('')}</ul>${l.care?`<h2>เรื่องที่นักประวัติศาสตร์ยังถกเถียง</h2><ul>${l.care.map(x=>`<li>${x}</li>`).join('')}</ul>`:''}<h2>แหล่งข้อมูลสำหรับอ่านต่อ</h2><ul>${l.src.map(x=>`<li><a href="${x[1]}" target="_blank" rel="noopener">${x[0]}</a></li>`).join('')}</ul><div class="act"><a class="btn" href="#/l/${l.id}">ไปดูเรื่องนี้</a></div></div></div>`;scrollTo(0,0)}
-function route(){const[,a,id,k]=location.hash.split('/');const l=LESSONS.find(x=>x.id===id);if(a==='report')return report();if(!l)return home();a==='q'?quiz(l):a==='i'?info(l):play(l,k!=null&&l.scenes[+k]?+k:null)}
-window.__app={S,rec,save,mins,complete};addEventListener('hashchange',route);route();
+function route(){const[,a,id,k]=location.hash.split('/');const l=LESSONS.find(x=>x.id===id);if(a==='report')return report();if(a==='family'&&MB.family){stopAll();document.title='ครอบครัว';return MB.family(app)}if(!l)return home();a==='q'?quiz(l):a==='i'?info(l):play(l,k!=null&&l.scenes[+k]?+k:null)}
+window.__app={get S(){return S},rec,save,mins,complete,uid,use,route,reportBody,cached:u=>{try{return!!localStorage.getItem(key(u))}catch(e){return false}},remembered:()=>{try{return localStorage.getItem(WHO)}catch(e){return null}},
+  guest:()=>read(null),putGuest:g=>put(null,g),drop:u=>{try{localStorage.removeItem(key(u))}catch(e){}}};
+addEventListener('hashchange',route);MB.boot(route);
 })();
