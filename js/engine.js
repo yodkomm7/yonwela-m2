@@ -42,6 +42,17 @@ function speakOne(text,lang,rate,cb){
 function speak(line,rate,cb){const parts=typeof line==='string'?[[line,'th']]:[...(line.en?[[line.ev||line.en,'en']]:[]),...(line.t?[[line.v||line.t,'th']]:[])];
   if(typeof line!=='string'&&line.thFirst)parts.reverse();
   let stop=()=>{},dead=false;const go=i=>{if(dead)return;if(i>=parts.length)return cb();stop=speakOne(parts[i][0],parts[i][1],rate,()=>go(i+1))};go(0);return()=>{dead=true;stop()}}
+/* ---------- เสียงพากษ์ที่บันทึกไว้ (audio/manifest.json) ---------- */
+let MAN=null;const au=new Audio();au.preload='auto';try{fetch('audio/manifest.json',{cache:'no-cache'}).then(r=>r.ok?r.json():null).then(m=>{MAN=m}).catch(()=>{})}catch(e){}
+const hash=x=>{let h=5381;for(const c of JSON.stringify(x))h=(h*33^c.codePointAt(0))>>>0;return h.toString(36)};
+const clip=(l,i)=>{const c=MAN&&MAN.scenes&&MAN.scenes[l.id+'-'+i];return c&&!c.bad&&c.h===hash(l.scenes[i].say)&&c.t.length===l.scenes[i].say.length?{...c,u:`audio/${l.id}-${i}.mp3?h=${c.k||c.h}`,ref:c}:null};
+const same=u=>au.getAttribute('src')===u;
+const primeAu=u=>{au.src=u;const p=au.play();if(p)p.then(()=>{if(!au._go)au.pause()}).catch(()=>{})};
+function playClip(c,from,rate,onLine,onEnd,onFail){let live=true,iv,k=from;const off=()=>{live=false;au._go=false;clearInterval(iv);au.onended=au.onerror=null;au.pause()};
+  const fail=()=>{if(!live)return;off();c.ref.bad=true;onFail()};if(!same(c.u))au.src=c.u;else if(au.error){setTimeout(fail);return off}au.onerror=fail;au.onended=()=>{if(live){off();onEnd()}};
+  const go=()=>{if(!live)return;au.currentTime=from?c.t[from]:0;au.playbackRate=rate;au._go=true;const p=au.play();if(p)p.catch(e=>{if(e.name!=='AbortError')fail()})};
+  au.readyState>=1?go():au.addEventListener('loadedmetadata',go,{once:true});
+  const t0=Date.now();iv=setInterval(()=>{if(!au.currentTime&&Date.now()-t0>12000)return fail();while(au._go&&!au.seeking&&k+1<c.t.length&&au.currentTime>=c.t[k+1]-.04)onLine(++k)},60);return off}
 /* ---------- วาดฉาก ---------- */
 const svgOf=(sc,cls='')=>`<svg viewBox="0 0 1280 720" class="${cls}" role="img" aria-label="${esc(sc.alt||sc.place||'ภาพประกอบ')}">${sc.art()}</svg>`;
 function tags(svg){$$('.tag',svg).forEach(g=>{const t=$('text',g);let b;try{b=t.getBBox()}catch(e){return}if(!b.width)return;g.dataset.ok=1;const p=+g.dataset.p;
@@ -74,7 +85,7 @@ function play(l,start){
   <select class="sp" aria-label="ความเร็ว">${[.8,1,1.2,1.4].map(x=>`<option value="${x}">เร็ว ${x}x</option>`).join('')}</select><button class="fs">เต็มจอ</button></div></div>`;
   const st=$('.stage'),cap=$('.cap'),pp=$('.pp'),mu=$('.mu'),sp=$('.sp');sp.value=S.rate||1;
   const muT=()=>mu.textContent=S.mute?'เปิดเสียง':'ปิดเสียง';muT();
-  const voiceNote=()=>{$('.nv')&&($('.nv').innerHTML=(!pick('th')&&!S.mute)?'<div class="note">เครื่องนี้ไม่มีเสียงอ่านภาษาไทย จะเล่นพร้อมคำบรรยายแทน ถ้าอยากได้เสียงให้เปิดด้วย Microsoft Edge</div>':'')};setTimeout(voiceNote,1500);
+  const voiceNote=()=>{$('.nv')&&($('.nv').innerHTML=(!pick('th')&&!S.mute&&!clip(l,i))?'<div class="note">เครื่องนี้ไม่มีเสียงอ่านภาษาไทย จะเล่นพร้อมคำบรรยายแทน ถ้าอยากได้เสียงให้เปิดด้วย Microsoft Edge</div>':'')};setTimeout(voiceNote,1500);
   const sc=()=>l.scenes[i];
   const show=()=>{$$('.a',st).forEach(g=>{const a=+g.dataset.at,o=g.dataset.out;g.classList.toggle('on',j>=a&&(o==null||j<+o))})};
   const capSet=()=>{const x=sc().say[j];cap.innerHTML=x==null?`<span style="opacity:.8">ฉากที่ ${i+1} จาก ${l.scenes.length}: ${esc(sc().place)}</span>`:typeof x==='string'?esc(x):(x.en?`<span class="en" lang="en">${esc(x.en)}</span>`:'')+(x.t?`<span>${esc(x.t)}</span>`:'')};
@@ -83,7 +94,8 @@ function play(l,start){
   function load(travel){j=-1;const s=sc();r.pos=i;save();st.innerHTML=svgOf(s)+`<div class="dial">${DIAL}<span>${YR(s)}${BE(s)?` (${BE(s)})`:''}<small>${esc(s.place)}</small></span></div>`;tags($('svg',st));document.fonts.ready.then(()=>st.firstChild&&tags(st.firstChild));segs();capSet();paint();st.classList.toggle('travel',!!travel)}
   function clear(){stop();stop=()=>{};clearTimeout(tm)}
   function run(){clear();if(!on)return;if(j<0){st.classList.add('travel');tm=setTimeout(()=>{st.classList.remove('travel');j=0;run()},1700);return}
-    st.classList.remove('travel');show();capSet();stop=speak(sc().say[j],S.rate||1,()=>{tm=setTimeout(next,320)})}
+    st.classList.remove('travel');show();capSet();const c=!S.mute&&clip(l,i);if(c){stop=playClip(c,j,S.rate||1,k=>{j=k;show();capSet()},()=>{tm=setTimeout(endScene,350)},run);return}
+    stop=speak(sc().say[j],S.rate||1,()=>{tm=setTimeout(next,320)})}
   function next(){if(j+1<sc().say.length){j++;run();if(!on){show();capSet()}}else endScene()}
   function endScene(){clear();if(!r.seen.includes(i)){r.seen.push(i);save();MB.dirty()}segs();if(sc().check&&!st.querySelector('.ov'))return ask(sc().check);adv()}
   function adv(){if(i+1<l.scenes.length){i++;load(on);run()}else finish()}
@@ -108,7 +120,7 @@ function play(l,start){
     _at(a,b){clear();i=a;load();j=b<0?sc().say.length-1:b;show();capSet();st.classList.remove('travel')},_end:endScene,_next:()=>next(),get s(){return{i,j,on}}};window.__pl=pl;
   load();
   const o=document.createElement('div');o.className='ov';o.innerHTML=`<h2>${l.title}</h2><p>${l.intro}</p><button class="big">${i?'ดูต่อจากฉากที่ '+(i+1):'เริ่มเดินทาง'}</button>`;st.append(o);cap.textContent='';
-  $('.big',o).onclick=()=>{prime();o.remove();on=true;load(true);run()};
+  $('.big',o).onclick=()=>{const c=!S.mute&&clip(l,i);c?primeAu(c.u):prime();o.remove();on=true;load(true);run()};
 }
 const shuf=a=>{a=a.slice();for(let i=a.length-1;i>0;i--){const j=Math.random()*(i+1)|0;[a[i],a[j]]=[a[j],a[i]]}return a};
 /* ---------- ข้อสอบ ---------- */
