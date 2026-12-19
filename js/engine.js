@@ -34,9 +34,10 @@ function speak(line,rate,cb){const parts=typeof line==='string'?[[line,'th']]:[.
   let stop=()=>{},dead=false;const go=i=>{if(dead)return;if(i>=parts.length)return cb();stop=speakOne(parts[i][0],parts[i][1],rate,()=>go(i+1))};go(0);return()=>{dead=true;stop()}}
 /* ---------- วาดฉาก ---------- */
 const svgOf=(sc,cls='')=>`<svg viewBox="0 0 1280 720" class="${cls}" role="img" aria-label="${esc(sc.alt||sc.place||'ภาพประกอบ')}">${sc.art()}</svg>`;
-function tags(svg){$$('.tag',svg).forEach(g=>{if(g.dataset.ok)return;const t=$('text',g);let b;try{b=t.getBBox()}catch(e){return}if(!b.width)return;g.dataset.ok=1;const p=+g.dataset.p;
-  const r=document.createElementNS('http://www.w3.org/2000/svg','rect');for(const[k,v]of Object.entries({x:b.x-p,y:b.y-p*.35,width:b.width+2*p,height:b.height+p*.7,rx:Math.min(14,p),fill:g.dataset.bg}))r.setAttribute(k,v);g.insertBefore(r,t)})}
-const allTags=()=>document.fonts.ready.then(()=>$$('svg').forEach(tags));
+function tags(svg){$$('.tag',svg).forEach(g=>{const t=$('text',g);let b;try{b=t.getBBox()}catch(e){return}if(!b.width)return;g.dataset.ok=1;const p=+g.dataset.p;
+  const old=$('rect',g),r=old||document.createElementNS('http://www.w3.org/2000/svg','rect');for(const[k,v]of Object.entries({x:b.x-p,y:b.y-p*.35,width:b.width+2*p,height:b.height+p*.7,rx:Math.min(14,p),fill:g.dataset.bg}))r.setAttribute(k,v);if(!old)g.insertBefore(r,t)})}
+if(document.fonts.addEventListener)document.fonts.addEventListener('loadingdone',()=>$$('svg').forEach(tags));
+const allTags=()=>{$$('svg').forEach(tags);return document.fonts.ready.then(()=>$$('svg').forEach(tags))};
 const DIAL=`<svg viewBox="0 0 40 40" aria-hidden="true"><circle cx="20" cy="20" r="18" fill="#FFC233"/><circle cx="20" cy="20" r="13" fill="#fff"/><path class="hand" d="M20 11V20L26 24" fill="none" stroke="#14284B" stroke-width="3.4" stroke-linecap="round"/></svg>`;
 /* ---------- หน้าแรก ---------- */
 const pos=y=>{const n=typeof y==='number'?y:2025;const p=[[-1850,0],[0,16],[1200,30],[1500,44],[1700,60],[1850,74],[1950,88],[2026,100]];for(let i=1;i<p.length;i++)if(n<=p[i][0])return p[i-1][1]+(n-p[i-1][0])/(p[i][0]-p[i-1][0])*(p[i][1]-p[i-1][1]);return 100};
