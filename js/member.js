@@ -33,22 +33,17 @@ async function enter(u){
   }catch(e){console.warn('enter',e&&e.code||e);
     if(A().cached(u.uid)){M.user=u;M.role=M.role||'student';A().use(u.uid);base(A().S);M.state='wait';timer=setTimeout(()=>enter(u),30000)}
     else M.msg='เชื่อมต่อระบบสมาชิกไม่ได้ ตรวจอินเทอร์เน็ตแล้วลองใหม่'}}
-/* Google ไม่ให้เข้าสู่ระบบในเบราว์เซอร์ที่ฝังอยู่ในแอป เช่น LINE จึงต้องพาออกไป Safari หรือ Chrome ก่อน */
-const inApp=()=>{const u=navigator.userAgent;return/\bLine\//i.test(u)?'line':/FBAN|FBAV|FB_IAB|Instagram|Messenger|TikTok|musical_ly|BytedanceWebview|MicroMessenger|Twitter|; wv\)/i.test(u)?'app':''};
-async function login(){M.msg='';M.copy=0;const w=inApp();
-  if(w==='line'){const u=new URL(location.href);if(u.searchParams.get('openExternalBrowser')!=='1'){u.searchParams.set('openExternalBrowser','1');location.href=u.href;return}}
-  if(w){M.msg='เข้าสู่ระบบในหน้านี้ไม่ได้ เพราะเปิดเว็บอยู่ในแอปอื่น ให้คัดลอกลิงก์ไปเปิดใน Safari หรือ Chrome';M.copy=1;A().route();scrollTo(0,0);return}
+async function login(){M.msg='';
   try{await BACKEND.login()}catch(e){const c=(e&&e.code||'').replace('auth/','');
     M.msg=/cancelled/.test(c)?'':/popup-closed/.test(c)?'ยังไม่ได้เข้าสู่ระบบ เพราะหน้าต่างของ Google ปิดไปก่อน กดปุ่มแล้วเลือกบัญชีให้เสร็จอีกครั้ง'
       :/popup-blocked/.test(c)?'เบราว์เซอร์บล็อกหน้าต่างเข้าสู่ระบบ ให้อนุญาตป๊อปอัปของเว็บนี้แล้วลองใหม่'
       :/network/.test(c)?'ต่ออินเทอร์เน็ตไม่ได้ ลองใหม่อีกครั้ง':`เข้าสู่ระบบไม่สำเร็จ ลองใหม่อีกครั้ง (${c||'ไม่ทราบสาเหตุ'})`;
     console.warn('login',c);A().route();if(M.msg)scrollTo(0,0)}}
-async function copy(b){const u=location.origin+location.pathname;try{await navigator.clipboard.writeText(u);b.textContent='คัดลอกแล้ว'}catch(e){b.outerHTML=`<input readonly value="${esc(u)}" aria-label="ลิงก์ของเว็บ" onfocus="this.select()" style="width:100%;font:inherit">`}}
 async function logout(){await sync();const S=A().S,left=Object.values(S.l).some(r=>r.tries.some(t=>!t.up))||Object.keys(base(S).pend.sec).length;const id=M.user.uid;await BACKEND.logout();if(!left)A().drop(id)}
 const first=n=>String(n).split(' ')[0];
 const nav=()=>!window.BACKEND?`<nav><a class="r" href="#/report">ผลการเรียน</a></nav>`:M.user?`<nav><span>${esc(first(M.user.name))}</span><a class="r" href="#/report">ผลการเรียน</a>${M.role==='parent'?'<a class="r" href="#/family">ครอบครัว</a>':''}<button data-m="out">ออกจากระบบ</button></nav>`
   :`<nav><a class="r" href="#/report">ผลการเรียน</a><button class="btn" data-m="in">เข้าสู่ระบบด้วย Google</button></nav>`;
-const note=()=>{const g=M.user&&A().guest();return(M.msg?`<div class="msg" role="alert">${esc(M.msg)}${M.copy?' <button data-m="copy">คัดลอกลิงก์</button>':''}</div>`:'')
+const note=()=>{const g=M.user&&A().guest();return(M.msg?`<div class="msg" role="alert">${esc(M.msg)}</div>`:'')
   +(M.user&&g&&has(g)&&!g.skip?`<div class="msg">เครื่องนี้มีผลการเรียนที่ทำไว้ก่อนเข้าสู่ระบบ เป็นของ ${esc(first(M.user.name))} ใช่ไหม <button data-m="imp">ใช่ นำเข้าบัญชีนี้</button><button data-m="skip">ไม่ใช่</button></div>`:'')+(M.user?`<div class="sync" role="status">${M.state==='wait'?'ยังส่งขึ้นระบบไม่ได้ จะลองใหม่เอง':''}</div>`:'')};
 function imp(){const g=A().guest(),S=base(A().S);for(const[id,r]of Object.entries(g.l)){const o=A().rec(id);o.seen=uni(o.seen,r.seen);o.pos=o.pos||r.pos;if(r.sec){o.sec=(o.sec||0)+r.sec;S.pend.sec[id]=(S.pend.sec[id]||0)+r.sec}
     for(const t of r.tries||[])if(!o.tries.some(z=>z.id&&z.id===t.id))o.tries.push({...t,id:t.id||A().uid(),up:0})}
@@ -70,7 +65,7 @@ async function family(app){
   $('.add').onsubmit=async e=>{e.preventDefault();const f=new FormData(e.target),b=$('.add .btn');b.disabled=true;try{await BACKEND.setFamily(f.get('mail').trim().toLowerCase(),{name:f.get('name').trim(),role:f.get('role')});family(app)}catch(x){b.disabled=false;err('เพิ่มไม่สำเร็จ ลองใหม่อีกครั้ง')}};
   $$('[data-del]').forEach(b=>b.onclick=async()=>{if(!b.dataset.sure){b.dataset.sure=1;b.textContent='กดอีกครั้งเพื่อยืนยัน';return}b.disabled=true;try{await BACKEND.delFamily(b.dataset.del);family(app)}catch(x){b.disabled=false;err('เอาออกไม่สำเร็จ ลองใหม่อีกครั้ง')}})}
 const asData=m=>{const l={};for(const[id,x]of Object.entries(m.lessons||{}))l[id]={seen:x.seen||[],sec:x.sec||0,tries:[]};for(const t of m.tries||[])(l[t.lesson]=l[t.lesson]||{seen:[],sec:0,tries:[]}).tries.push(t);for(const r of Object.values(l))r.tries.sort((a,b)=>a.d<b.d?-1:1);return{l,days:m.days||{}}};
-document.addEventListener('click',e=>{const b=e.target.closest('[data-m]');if(!b)return;const k=b.dataset.m;if(k==='in')login();if(k==='copy')copy(b);if(k==='out'){b.disabled=true;logout()}if(k==='imp')imp();if(k==='skip'){const g=A().guest();g.skip=1;A().putGuest(g);A().route()}});
+document.addEventListener('click',e=>{const b=e.target.closest('[data-m]');if(!b)return;const k=b.dataset.m;if(k==='in')login();if(k==='out'){b.disabled=true;logout()}if(k==='imp')imp();if(k==='skip'){const g=A().guest();g.skip=1;A().putGuest(g);A().route()}});
 addEventListener('online',()=>sync());document.addEventListener('visibilitychange',()=>{if(document.hidden)sync()});
 /* รอสถานะเข้าสู่ระบบก่อนแสดงหน้าแรก ไม่เกิน 4 วินาที */
 function boot(route){if(!window.BACKEND){route();return}let shown=false;const show=()=>{if(!shown){shown=true;M.ready=true;route()}};
