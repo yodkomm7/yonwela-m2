@@ -102,3 +102,10 @@ nav{display:flex;align-items:center;gap:18px;flex-wrap:wrap;justify-content:flex
 @media(max-height:500px) and (orientation:landscape){.play,.play:has(.note){--r:138px}.bar{padding:0 12px}.bar a{padding:4px}.note{display:none}.stage{width:min(100%,calc((100vh - var(--r))*16/9))}.cap{min-height:50px;padding:4px;font-size:16px;line-height:1.35}.segs{padding:0 12px}.segs button{height:14px;padding:3px 0}.ctl{padding:2px;gap:6px}.ctl button,.ctl select{height:36px;font-size:14px}.ov{padding:8px;gap:6px}.ov h2{font-size:17px}.ops{grid-template-columns:1fr 1fr;gap:6px}.ops button{padding:5px 10px;min-height:38px;font-size:14px}.big{padding:8px 22px;font-size:16px}}
 @media(prefers-reduced-motion:reduce){[class^=l-],.l-arm{animation:none!important}.travel .hand{animation:none}}
 @media print{.act,.top,.btn,.msg,.add,.lk{display:none}body{background:#fff}}
+
+.gate{position:fixed;inset:0;z-index:99;overflow:auto;background:#CFE3F1;color:#14284B;display:flex}
+.gate>div{margin:auto;width:100%;max-width:480px;padding:32px 24px}
+.gate h1{font-size:30px;line-height:1.35;margin:20px 0 12px}.gate h2{font-size:19px;margin:32px 0 4px}.gate p{margin:0 0 20px}
+.gate .btn{display:block;text-align:center;margin:0 0 12px;text-decoration:none}.gate .btn.alt{background:#fff;color:#14284B;box-shadow:inset 0 0 0 2px #14284B}
+.gate .cp{display:flex;gap:8px}.gate .cp input{flex:1;min-width:0;font:inherit;font-size:16px;padding:10px 12px;border:2px solid #14284B;border-radius:10px;background:#fff;color:inherit}
+.gate .cp button{font:inherit;font-weight:600;padding:10px 16px;border:0;border-radius:10px;background:#14284B;color:#fff;cursor:pointer;white-space:nowrap}
